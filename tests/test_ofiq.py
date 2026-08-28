@@ -98,3 +98,27 @@ def test_exception_catchable_at_parent_level(ofiq_instance):
 
     with pytest.raises(QualityError):
         ofiq_instance.scalar_quality(img)
+
+
+@pytest.mark.integration
+def test_vector_quality_with_preprocessing(ofiq_instance, face_image):
+    """The preprocessing entry point adds the box and landmarks without altering the measures."""
+    result = ofiq_instance.vector_quality_with_preprocessing(face_image, include_raw=True)
+
+    assert set(result) == {"measures", "faces", "landmarks", "landmark_type"}
+    assert result["landmark_type"] == "LM_98"
+    assert len(result["landmarks"]) == 98
+    assert all(len(point) == 2 for point in result["landmarks"])
+    assert result["faces"], "a detected face is a precondition for scoring at all"
+    assert set(result["faces"][0]) == {"xleft", "ytop", "width", "height"}
+    assert result["faces"][0]["width"] > 0 and result["faces"][0]["height"] > 0
+
+    # Same pipeline, so the measures must not move; only the extra keys are new.
+    baseline = ofiq_instance.vector_quality(face_image, include_raw=True)
+    assert set(baseline) == set(result["measures"])
+    for name, value in baseline.items():
+        other = result["measures"][name]
+        if value is None or other is None:
+            assert value is other
+        else:
+            assert value["raw"] == pytest.approx(other["raw"])

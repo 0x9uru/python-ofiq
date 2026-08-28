@@ -226,6 +226,65 @@ public:
             throw_ofiq_error(st);
         }
 
+        return measures_to_dict(assessments, include_raw);
+    }
+
+    py::object vector_quality_with_preprocessing(
+        py::array_t<std::uint8_t, py::array::c_style | py::array::forcecast> image_rgb,
+        bool include_raw = false)
+    {
+        OFIQ::Image img = numpy_to_ofiq_image(image_rgb);
+
+        OFIQ::FaceImageQualityAssessment assessments;
+        OFIQ::FaceImageQualityPreprocessingResult preprocessing;
+        // Faces | Landmarks. The three mask members are full-size images and nothing here reads
+        // them, so requesting All would copy megabytes per call for no gain.
+        const std::uint32_t mask =
+            static_cast<std::uint32_t>(OFIQ::PreprocessingResultType::Faces) |
+            static_cast<std::uint32_t>(OFIQ::PreprocessingResultType::Landmarks);
+
+        OFIQ::ReturnStatus st =
+            impl_->vectorQualityWithPreprocessingResults(img, assessments, preprocessing, mask);
+
+        if (st.code != OFIQ::ReturnCode::Success) {
+            throw_ofiq_error(st);
+        }
+
+        py::list faces;
+        for (const auto& box : preprocessing.m_faces) {
+            py::dict entry;
+            entry["xleft"] = box.xleft;
+            entry["ytop"] = box.ytop;
+            entry["width"] = box.width;
+            entry["height"] = box.height;
+            faces.append(entry);
+        }
+
+        py::list landmarks;
+        for (const auto& point : preprocessing.m_landmarks.landmarks) {
+            landmarks.append(py::make_tuple(point.x, point.y));
+        }
+
+        py::dict out;
+        out["measures"] = measures_to_dict(assessments, include_raw);
+        out["faces"] = faces;
+        out["landmarks"] = landmarks;
+        out["landmark_type"] =
+            preprocessing.m_landmarks.type == OFIQ::LandmarkType::LM_98 ? "LM_98" : "NotSet";
+        return out;
+    }
+
+    std::string repr() const
+    {
+        std::ostringstream oss;
+        oss << "<OFIQ config_dir='" << config_dir_ << "' config_file='" << config_file_ << "'>";
+        return oss.str();
+    }
+
+private:
+    static py::dict measures_to_dict(
+        const OFIQ::FaceImageQualityAssessment& assessments, bool include_raw)
+    {
         py::dict out;
         for (const auto& kv : assessments.qAssessments) {
             const auto measure = kv.first;
@@ -246,18 +305,9 @@ public:
                 out[py::str(key)] = result.scalar;
             }
         }
-
         return out;
     }
 
-    std::string repr() const
-    {
-        std::ostringstream oss;
-        oss << "<OFIQ config_dir='" << config_dir_ << "' config_file='" << config_file_ << "'>";
-        return oss.str();
-    }
-
-private:
     std::shared_ptr<OFIQ::Interface> impl_;
     std::string config_dir_;
     std::string config_file_;
@@ -322,6 +372,30 @@ PYBIND11_MODULE(_core, m)
 
                 Returns:
                     dict: Measure names to scores. None for failed measures.
+             )pbdoc")
+
+        .def("vector_quality_with_preprocessing",
+             &OFIQWrapper::vector_quality_with_preprocessing,
+             py::arg("image_rgb"),
+             py::arg("include_raw") = false,
+             R"pbdoc(
+                Compute all quality measures, and also return what preprocessing found.
+
+                The face box and the landmarks are computed on every scoring call; this entry
+                point returns them instead of discarding them. The landmarks are ADNet's 98
+                points, and the face box is the one OFIQ's own detector chose -- which is what
+                every measure, head pose included, was actually computed on.
+
+                Args:
+                    image_rgb: NumPy array of shape (H, W, 3), dtype uint8, RGB.
+                    include_raw: If True, measures are dicts with 'scalar' and 'raw' keys.
+
+                Returns:
+                    dict:
+                        measures: as vector_quality.
+                        faces: list of {xleft, ytop, width, height}, largest face first.
+                        landmarks: list of (x, y) integer pairs.
+                        landmark_type: 'LM_98', or 'NotSet' if landmarks were not produced.
              )pbdoc")
 
         .def("__repr__", &OFIQWrapper::repr);

@@ -46,4 +46,17 @@ class OFIQ:
         include_raw: bool = False,
     ) -> dict[str, float | None] | dict[str, dict[str, float] | None]: ...
 
+    def vector_quality_with_preprocessing(
+        self,
+        image_rgb: npt.NDArray[np.uint8],
+        include_raw: bool = False,
+    ) -> dict[str, object]:
+        """Quality measures plus the face box and landmarks preprocessing found.
+
+        Returns a dict with keys ``measures`` (as ``vector_quality``), ``faces``
+        (list of ``{xleft, ytop, width, height}``, largest first), ``landmarks``
+        (list of ``(x, y)`` pairs) and ``landmark_type`` (``"LM_98"``/``"NotSet"``).
+        """
+        ...
+
     def __repr__(self) -> str: ...

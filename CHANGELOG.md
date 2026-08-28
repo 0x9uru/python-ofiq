@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Versions carrying a `+xa` local identifier (PEP 440) are Xailient builds of this fork; the part
+before `+` is the upstream version they correspond to.
+
 ### Added
+
+- `vector_quality_with_preprocessing()`, returning the detected face box and the 98 ADNet landmarks
+  alongside the quality measures. Both are computed on every scoring call and were previously
+  discarded. Uses OFIQ's existing `vectorQualityWithPreprocessingResults` entry point and requests
+  `Faces | Landmarks` only, so the full-size mask images are not copied per call.
+  The face box matters for interpreting the measures that depend on it: head pose is regressed from
+  a crop around it, and the same network on the same frame differs by 4.65 deg sd between two
+  reasonable boxes.
 
 - macOS arm64 (Apple Silicon) wheel support, minimum macOS 14
 - CI matrix now builds and tests on both Linux x86_64 and macOS arm64

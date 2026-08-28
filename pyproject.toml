@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "python-ofiq"
-version = "0.4.0"
+version = "0.5.0b1+xa"
 description = "Python bindings for OFIQ (Open Source Face Image Quality)"
 readme = "README.md"
 license = {text = "MIT"}
